@@ -7,6 +7,13 @@ from ..token import Token, get_all_accounts
 from ..utils import tx_input_hex
 
 
+def _receipt_succeeded(status) -> bool:
+    """True when a transaction receipt status means the transfer landed."""
+    if isinstance(status, str):
+        status = int(status, 16) if status.lower().startswith("0x") else int(status)
+    return int(status) == 1
+
+
 def resolve_transaction_direction(
     tx_from: Optional[str],
     tx_to: Optional[str],
@@ -92,6 +99,18 @@ class TransactionLookupService:
             txid,
             coin_symbol,
         )
+        # tx.value is set even when the transfer reverts. After Glamsterdam a
+        # 21,000-gas send to a fresh invoice address is included with status 0
+        # and moves no ETH. Credit only a successful receipt.
+        receipt = self.w3.eth.get_transaction_receipt(txid)
+        if not _receipt_succeeded(receipt["status"]):
+            logger.warning(
+                "Transaction %s reverted (status=%s); not crediting %s",
+                txid,
+                receipt["status"],
+                coin_symbol,
+            )
+            return []
         amount = self.w3.from_wei(transaction["value"], "ether")
         confirmations = int(self.w3.eth.block_number) - int(transaction["blockNumber"])
         return [[address, amount, confirmations, category]]
