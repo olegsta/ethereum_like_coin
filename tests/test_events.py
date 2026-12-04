@@ -285,3 +285,39 @@ class TestLogLoop:
                 pass
 
         mock_w3.batch_requests.assert_not_called()
+
+    @patch("app.events._save_last_block")
+    @patch("app.events.process_token_transfers")
+    @patch("app.events.process_internal_transactions")
+    @patch("app.events.process_block", return_value=[])
+    @patch("app.events.get_all_accounts", return_value=["0x" + "a" * 40])
+    @patch("app.events.chain_head", return_value=10)
+    @patch("app.create_app")
+    @patch("app.events.w3")
+    def test_eth_single_block_skips_batch(
+        self,
+        mock_w3,
+        mock_create_app,
+        *_mocks,
+    ):
+        mock_create_app.return_value = MagicMock()
+        mock_w3.eth.get_block.return_value = {"number": 1, "transactions": []}
+
+        with patch(
+            "app.events.config",
+            {
+                "COIN": "ETH",
+                "TOKENS": {"sepolia": {}},
+                "CURRENT_NETWORK": "sepolia",
+                "BLOCK_SCANNER_BATCH_SIZE": 1,
+                "BLOCK_SCAN_LAG": 2,
+                "CHECK_NEW_BLOCK_EVERY_SECONDS": 2,
+            },
+        ), patch("app.events.time.sleep", side_effect=InterruptedError):
+            try:
+                log_loop(0, 1)
+            except InterruptedError:
+                pass
+
+        assert mock_w3.eth.get_block.call_count == 8
+        mock_w3.batch_requests.assert_not_called()
