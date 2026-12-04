@@ -5,8 +5,8 @@ CHAIN_NAME = "ethereum"
 
 DB_NAME = "ethereum-shkeeper"
 # testnet
-# FULLNODE_URL = 'https://eth-sepolia-testnet.api.pocket.network'
-FULLNODE_URL = "http://ethereum:8545"
+FULLNODE_URL = 'https://eth-sepolia-testnet.api.pocket.network'
+# FULLNODE_URL = "http://ethereum:8545"
 
 ENV = {
     "network": (
@@ -23,7 +23,7 @@ ENV = {
 DEFAULTS = {
     "MAX_PRIORITY_FEE": "0.00000000000017",
     "SLEEP_AFTER_SEEDING": 60,
-    "BLOCK_SCANNER_BATCH_SIZE": 1,
+    "BLOCK_SCANNER_BATCH_SIZE": 2,
     "ENABLE_INTERNAL_TX_SCAN": True,
     "ENABLE_GETH_METRICS": True,
     "ETHEREUM_HOST": "ethereum",

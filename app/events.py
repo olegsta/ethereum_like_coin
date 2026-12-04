@@ -214,6 +214,22 @@ def _init_last_block(app) -> None:
             db.engine.dispose()
 
 
+def _load_blocks(start: int, end: int):
+    """Load blocks start..end inclusive.
+
+    ETH scans one block at a time. Pocket Sepolia answers a one-item JSON-RPC
+    batch with the block object, not a list, and web3 7 rejects that. A plain
+    get_block matches the response. Other chains keep the batch path.
+    """
+    if config.get("COIN") == "ETH" and start == end:
+        return [w3.eth.get_block(start, True)]
+
+    with w3.batch_requests() as batch:
+        for block_num in range(start, end + 1):
+            batch.add(w3.eth.get_block(block_num, True))
+        return list(batch.execute())
+
+
 # ── main scan loop ───────────────────────────────────────────────────────
 
 def log_loop(last_checked_block: int, check_interval: int) -> None:
@@ -259,18 +275,14 @@ def log_loop(last_checked_block: int, check_interval: int) -> None:
 
             logger.warning("Scanning blocks %s - %s", start, end)
 
-            with w3.batch_requests() as batch:
-                for block_num in range(start, end + 1):
-                    batch.add(w3.eth.get_block(block_num, True))
-
-                for block in batch.execute():
-                    block_txs = process_block(block, accounts, end)
-                    process_internal_transactions(
-                        block,
-                        accounts,
-                        token_addresses,
-                        block_txs,
-                    )
+            for block in _load_blocks(start, end):
+                block_txs = process_block(block, accounts, end)
+                process_internal_transactions(
+                    block,
+                    accounts,
+                    token_addresses,
+                    block_txs,
+                )
 
             process_token_transfers(token_names, accounts, start, end)
 
