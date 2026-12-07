@@ -33,9 +33,14 @@ def multipayout():
     w3 = make_provider()
 
     try:
-        payout_list = request.get_json(force=True)
+        payload = request.get_json(force=True)
     except Exception as e:
         raise Exception(f"Bad JSON in payout list: {e}")
+
+    if isinstance(payload, dict):
+        payout_list = payload.get("payouts") or payload.get("payout_list") or []
+    else:
+        payout_list = payload
 
     if not payout_list:
         raise Exception("Payout list is empty!")

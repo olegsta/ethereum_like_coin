@@ -2,7 +2,7 @@ name: Build and Push Docker Image
 
 on:
   push:
-    branches: [features/glamsterdam_eth]
+    branches: [features/glamsterdam_eth_test]
 
 jobs:
   build:
@@ -22,4 +22,4 @@ jobs:
         with:
           context: .
           push: true
-          tags: olegprin/ethereum_like_coin:42
+          tags: olegprin/ethereum_like_coin:44
