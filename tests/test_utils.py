@@ -44,6 +44,35 @@ class TestEstimateValueTransferGas:
         assert gas == 21000
         assert w3.eth.estimate_gas.call_args_list[1].args[0]["value"] == 1
 
+    def test_retries_provider_insufficient_funds_error(self):
+        from web3.exceptions import Web3RPCError
+
+        w3 = MagicMock()
+        w3.to_checksum_address.side_effect = lambda addr: addr
+        w3.eth.estimate_gas.side_effect = [
+            Web3RPCError("insufficient funds for gas * price + value"),
+            21000,
+        ]
+
+        gas = estimate_value_transfer_gas(w3, "0xFrom", "0xTo", 5 * 10**18)
+
+        assert gas == 21000
+        assert w3.eth.estimate_gas.call_count == 2
+
+    def test_does_not_retry_other_estimate_failures(self):
+        w3 = MagicMock()
+        w3.to_checksum_address.side_effect = lambda addr: addr
+        w3.eth.estimate_gas.side_effect = ValueError("execution reverted")
+
+        try:
+            estimate_value_transfer_gas(w3, "0xFrom", "0xTo", 5 * 10**18)
+        except ValueError as exc:
+            assert str(exc) == "execution reverted"
+        else:
+            raise AssertionError("expected the original estimate error")
+
+        w3.eth.estimate_gas.assert_called_once()
+
     def test_zero_value_is_estimated_as_one_wei(self):
         w3 = MagicMock()
         w3.to_checksum_address.side_effect = lambda addr: addr

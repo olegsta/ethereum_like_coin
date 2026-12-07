@@ -192,6 +192,31 @@ class TestInternalCoinTransaction:
     @patch("app.services.transaction_lookup.tx_input_hex")
     @patch("app.services.transaction_lookup.get_all_accounts")
     @patch("app.services.transaction_lookup.config")
+    def test_reverted_contract_call_is_not_credited_from_block_delta(
+        self, mock_config, mock_accounts, mock_tx_input, mock_w3, eth_config
+    ):
+        mock_config.__getitem__ = lambda self, key: eth_config[key]
+        mock_accounts.return_value = ["0xOurWallet"]
+        mock_tx_input.return_value = "ourwallet"
+        mock_w3.eth.get_transaction.return_value = {
+            "from": "0xContractCaller",
+            "to": "0xSomeContract",
+            "value": 0,
+            "blockNumber": 50,
+        }
+        mock_w3.eth.get_transaction_receipt.return_value = {"status": 0}
+        mock_w3.eth.get_balance.side_effect = [0, 2 * 10**18]
+
+        service = TransactionLookupService(mock_w3)
+        result = service.lookup("ETH", "0xtx1")
+
+        assert result == []
+        mock_w3.eth.get_block.assert_not_called()
+        mock_w3.eth.get_balance.assert_not_called()
+
+    @patch("app.services.transaction_lookup.tx_input_hex")
+    @patch("app.services.transaction_lookup.get_all_accounts")
+    @patch("app.services.transaction_lookup.config")
     def test_skips_zero_amount_internal(
         self, mock_config, mock_accounts, mock_tx_input, mock_w3, eth_config
     ):
