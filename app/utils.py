@@ -24,6 +24,12 @@ def chain_head(w3) -> int:
     return int(value)
 
 
+def _is_insufficient_funds(exc: BaseException) -> bool:
+    message = getattr(exc, "message", None)
+    text = str(exc) if not message else f"{message} {exc}"
+    return "insufficient funds" in text.lower()
+
+
 def estimate_value_transfer_gas(w3, from_addr, to_addr, value_wei) -> int:
     """Gas for a native transfer of ``value_wei`` from ``from_addr`` to ``to_addr``.
 
@@ -33,7 +39,7 @@ def estimate_value_transfer_gas(w3, from_addr, to_addr, value_wei) -> int:
     cost. The node is asked for the real value and destination. If that
     simulation is rejected because value plus gas exceeds the balance, the same
     destination is retried with 1 wei, which still selects the value-transfer
-    schedule.
+    schedule. Any other failure is raised unchanged.
     """
     value_wei = int(value_wei)
 
@@ -52,6 +58,8 @@ def estimate_value_transfer_gas(w3, from_addr, to_addr, value_wei) -> int:
         try:
             return _estimate(value_wei)
         except Exception as exc:
+            if not _is_insufficient_funds(exc):
+                raise
             logger.warning(
                 "Gas estimate for %s wei from %s to %s failed (%s); retrying with 1 wei",
                 value_wei,
